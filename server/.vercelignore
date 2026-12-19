@@ -1,0 +1,8 @@
+# Never upload these to Vercel
+.env
+.env*.local
+node_modules
+.vercel
+dist
+.expo
+*.log
