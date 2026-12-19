@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "Profile Photo Analyzer",
+    "slug": "profile-photo-analyzer",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F3EEE5",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow access to your photos so you can choose a profile photo to analyze.",
+          "cameraPermission": "Allow camera access so you can take a new profile photo to analyze."
+        }
+      ],
+      "expo-font"
+    ],
+    "scheme": "photoanalyzer"
+  }
+}
