@@ -32,7 +32,8 @@
           "cameraPermission": "Allow camera access so you can take a new profile photo to analyze."
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-asset"
     ],
     "scheme": "photoanalyzer"
   }

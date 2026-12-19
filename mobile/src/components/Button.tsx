@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, focusRing, fonts, glide, radius, shadow, space } from '../theme';
 import { useHoverFocus } from '../utils/useHoverFocus';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 
 type Props = {
   title: string;
@@ -9,6 +9,8 @@ type Props = {
   variant?: 'primary' | 'secondary'; // primary = filled magenta, secondary = white with a border
   disabled?: boolean;
   arrow?: boolean; // adds an arrow after the title, for buttons that move you forward
+  icon?: IconName; // a small icon before the title, e.g. the download arrow
+  accessibilityLabel?: string; // what screen readers say, when it should differ from the title
   style?: StyleProp<ViewStyle>;
 };
 
@@ -16,7 +18,7 @@ type Props = {
  * The one button used across the app.
  * Every state is visible: hover (mouse), focus (keyboard), pressed, and disabled.
  */
-export function Button({ title, onPress, variant = 'primary', disabled = false, arrow = false, style }: Props) {
+export function Button({ title, onPress, variant = 'primary', disabled = false, arrow = false, icon, accessibilityLabel, style }: Props) {
   const { hovered, focused, handlers } = useHoverFocus();
   const primary = variant === 'primary';
   const textColor = disabled ? colors.inkSoft : primary ? colors.onBrand : colors.ink;
@@ -24,6 +26,7 @@ export function Button({ title, onPress, variant = 'primary', disabled = false, 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       onPress={onPress}
       disabled={disabled}
@@ -40,6 +43,7 @@ export function Button({ title, onPress, variant = 'primary', disabled = false, 
         style,
       ]}
     >
+      {icon ? <Icon name={icon} size={20} color={textColor} /> : null}
       <Text style={[styles.text, { color: textColor }]}>{title}</Text>
       {arrow ? <Icon name="arrowRight" size={20} color={textColor} /> : null}
     </Pressable>

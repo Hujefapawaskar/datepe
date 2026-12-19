@@ -15,6 +15,8 @@ import { PhotoPreview } from '../components/PhotoPreview';
 import { ReportView } from '../components/report/ReportView';
 import { Screen } from '../components/Screen';
 import { Steps } from '../components/Steps';
+import { canExportPdf, downloadReportPdf } from '../pdf/exportPdf';
+import { usePdfDownload } from '../pdf/usePdfDownload';
 import { colors, focusRing, glide, gradients, radius, shadow, space, type } from '../theme';
 import type { PhotoReport } from '../types';
 import { canUseCamera, pickFromLibrary, takePhoto, type PickedPhoto } from '../utils/pickPhoto';
@@ -108,14 +110,7 @@ export default function AnalyzeScreen() {
       <Screen title={SCREEN_TITLE}>
         <Steps current={3} />
         <ReportView report={step.report} photoUri={step.photo.uri} />
-        <ButtonRow>
-          <Button
-            title={Platform.OS === 'web' ? 'Copy report as text' : 'Share report'}
-            variant="secondary"
-            onPress={() => shareText(reportToText(step.report))}
-          />
-          <Button title="Analyze another photo" onPress={() => setStep({ name: 'choose' })} />
-        </ButtonRow>
+        <ReportButtons report={step.report} photo={step.photo} onAgain={() => setStep({ name: 'choose' })} />
       </Screen>
     );
   }
@@ -174,6 +169,41 @@ function Intro({ title, text }: { title: string; text: string }) {
       </Text>
       <Text style={type.lead}>{text}</Text>
     </FadeIn>
+  );
+}
+
+type ReportButtonsProps = { report: PhotoReport; photo: PickedPhoto; onAgain: () => void };
+
+/** The buttons under a report: save it as a PDF (website only), copy or share it as text, or start again. */
+function ReportButtons({ report, photo, onAgain }: ReportButtonsProps) {
+  const pdf = usePdfDownload();
+
+  return (
+    <>
+      {pdf.error ? (
+        <Notice tone="error" title="PDF not saved">
+          {pdf.error}
+        </Notice>
+      ) : null}
+      <ButtonRow>
+        {canExportPdf ? (
+          <Button
+            title={pdf.busy ? 'Preparing PDF…' : 'Download PDF'}
+            accessibilityLabel="Download PDF report"
+            icon="download"
+            disabled={pdf.busy}
+            onPress={() => pdf.start(() => downloadReportPdf(report, photo.uri))}
+          />
+        ) : null}
+        <Button
+          title={Platform.OS === 'web' ? 'Copy report as text' : 'Share report'}
+          variant="secondary"
+          onPress={() => shareText(reportToText(report))}
+        />
+        {/* Only one filled button per row: where there is no PDF button (the phone app), it is this one. */}
+        <Button title="Analyze another photo" variant={canExportPdf ? 'secondary' : 'primary'} onPress={onAgain} />
+      </ButtonRow>
+    </>
   );
 }
 

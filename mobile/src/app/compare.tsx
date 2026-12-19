@@ -14,6 +14,8 @@ import { PhotoFrame } from '../components/PhotoFrame';
 import { ReportView } from '../components/report/ReportView';
 import { ScoreRing } from '../components/report/ScoreRing';
 import { Screen } from '../components/Screen';
+import { canExportPdf, downloadComparePdf } from '../pdf/exportPdf';
+import { usePdfDownload } from '../pdf/usePdfDownload';
 import { colors, focusRing, glide, gradients, radius, shadow, space, tones, type, verdictTone } from '../theme';
 import type { CompareReport, RankedPhoto } from '../types';
 import { pickFromLibrary, type PickedPhoto } from '../utils/pickPhoto';
@@ -95,14 +97,7 @@ export default function CompareScreen() {
           <Text style={[type.small, styles.noteText]}>{result.identityNote}</Text>
         </LinearGradient>
 
-        <ButtonRow>
-          <Button
-            title={Platform.OS === 'web' ? 'Copy result as text' : 'Share result'}
-            variant="secondary"
-            onPress={() => shareText(compareToText(result))}
-          />
-          <Button title="Compare other photos" onPress={startOver} />
-        </ButtonRow>
+        <ResultButtons result={result} sent={sent} onAgain={startOver} />
       </Screen>
     );
   }
@@ -187,6 +182,42 @@ function Intro({ title, text }: { title: string; text: string }) {
       </Text>
       <Text style={type.lead}>{text}</Text>
     </FadeIn>
+  );
+}
+
+type ResultButtonsProps = { result: CompareReport; sent: PickedPhoto[]; onAgain: () => void };
+
+/** The buttons under a result: save it as a PDF (website only), copy or share it as text, or start again. */
+function ResultButtons({ result, sent, onAgain }: ResultButtonsProps) {
+  const pdf = usePdfDownload();
+
+  return (
+    <>
+      {pdf.error ? (
+        <Notice tone="error" title="PDF not saved">
+          {pdf.error}
+        </Notice>
+      ) : null}
+      <ButtonRow>
+        {canExportPdf ? (
+          <Button
+            title={pdf.busy ? 'Preparing PDF…' : 'Download PDF'}
+            accessibilityLabel="Download comparison PDF"
+            icon="download"
+            disabled={pdf.busy}
+            // The photos go in upload order: the PDF finds each ranked photo by its photoIndex.
+            onPress={() => pdf.start(() => downloadComparePdf(result, sent.map((photo) => photo.uri)))}
+          />
+        ) : null}
+        <Button
+          title={Platform.OS === 'web' ? 'Copy result as text' : 'Share result'}
+          variant="secondary"
+          onPress={() => shareText(compareToText(result))}
+        />
+        {/* Only one filled button per row: where there is no PDF button (the phone app), it is this one. */}
+        <Button title="Compare other photos" variant={canExportPdf ? 'secondary' : 'primary'} onPress={onAgain} />
+      </ButtonRow>
+    </>
   );
 }
 

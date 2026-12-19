@@ -4,8 +4,9 @@ import { colors } from '../theme';
 /**
  * Every icon in the app. Each one is a line drawing: an SVG path on a 24 × 24 grid.
  * (In a path, "M" moves the pen, "l" / "h" / "v" draw lines, "a" / "c" draw curves, "z" closes the shape.)
+ * The PDF report draws the same paths (pdf/PdfParts.tsx), so the list is exported.
  */
-const PATHS = {
+export const PATHS = {
   arrowRight: 'M5 12h14M13 6l6 6-6 6',
   arrowLeft: 'M19 12H5M11 6l-6 6 6 6',
   check: 'M5 12.5l4.5 4.5L19 7.5',
@@ -24,6 +25,7 @@ const PATHS = {
   trendUp: 'M4 16.5l5-5 3.5 3.5L20 7.5M14.5 7.5H20V13',
   lock: 'M7.5 11V8.5a4.5 4.5 0 0 1 9 0V11M5.5 11h13v9h-13z',
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7.5V12l3 2',
+  download: 'M12 4.5v10.5M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14',
   bulb: 'M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z',
 } as const;
 
