@@ -92,7 +92,11 @@ function findWeaknesses(result: ScoreResult): string[] {
     .sort((a, b) => pointsLost(b, total) - pointsLost(a, total))
     .map((factor) => factor.negative as string);
 
-  return [...new Set([...capReasons, ...factorProblems])]; // a Set removes duplicates
+  // A sentence already listed under "What works" is not listed again here. (Example: even indoor light
+  // scores 8/10, a strength, but still costs 0.3 points, so it would otherwise show up in both lists.)
+  const strengths = new Set(findStrengths(result));
+  return [...new Set([...capReasons, ...factorProblems])] // a Set removes duplicates
+    .filter((problem) => !strengths.has(problem));
 }
 
 /** "Why this rating": what works, what holds it back, and any rule that limits it. */

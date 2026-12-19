@@ -27,6 +27,13 @@ describe('scoring rules', () => {
     expect(report.summary).toContain('every factor we check is strong');
   });
 
+  it('a point is never listed as both a strength and a weakness', () => {
+    // Even indoor light scores 8/10 ("strong") but still costs points.
+    const report = analyze(goodObservation({ lighting: 'even_indoor' }));
+    expect(report.strengths).toContain('Even indoor light, but flatter than daylight');
+    expect(report.weaknesses.filter((problem) => report.strengths.includes(problem))).toEqual([]);
+  });
+
   it('sunglasses cap the rating at 6, and removing them is the top tip', () => {
     const report = analyze(goodObservation({ faceObstruction: 'sunglasses' }));
     expect(report.rating).toBe(6);
