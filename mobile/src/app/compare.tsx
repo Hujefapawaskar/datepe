@@ -1,17 +1,27 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { comparePhotos } from '../api/photoApi';
 import { AnalyzingView } from '../components/AnalyzingView';
+import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
+import { ButtonRow } from '../components/ButtonRow';
+import { Columns } from '../components/Columns';
 import { FadeIn } from '../components/FadeIn';
+import { Icon } from '../components/Icon';
 import { Notice } from '../components/Notice';
+import { PhotoFrame } from '../components/PhotoFrame';
 import { ReportView } from '../components/report/ReportView';
+import { ScoreRing } from '../components/report/ScoreRing';
 import { Screen } from '../components/Screen';
-import { colors, fonts, radius, space, type, verdictColor } from '../theme';
+import { colors, focusRing, glide, gradients, radius, shadow, space, tones, type, verdictTone } from '../theme';
 import type { CompareReport, RankedPhoto } from '../types';
 import { pickFromLibrary, type PickedPhoto } from '../utils/pickPhoto';
 import { compareToText, shareText } from '../utils/shareReport';
+import { useHoverFocus } from '../utils/useHoverFocus';
+import { useIsWide } from '../utils/useIsWide';
 
+const SCREEN_TITLE = 'Compare photos'; // the name in the top bar
 const MAX_PHOTOS = 3;
 const MIN_PHOTOS = 2;
 const ORDINAL = ['first', 'second', 'third'];
@@ -27,6 +37,7 @@ type Step =
  * Each photo is rated with exactly the same rules, then ranked. No face matching.
  */
 export default function CompareScreen() {
+  const wide = useIsWide();
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [step, setStep] = useState<Step>({ name: 'choose' });
   const [openReport, setOpenReport] = useState<number | null>(null); // which photo's full report is open
@@ -60,8 +71,8 @@ export default function CompareScreen() {
   if (step.name === 'done') {
     const { result, sent } = step;
     return (
-      <Screen>
-        <Intro label="Bonus · Result" title="Which photo should you use?" text={result.summary} />
+      <Screen title={SCREEN_TITLE}>
+        <Intro title="Which photo should you use?" text={result.summary} />
 
         {result.ranking.map((item, position) => {
           const open = openReport === item.photoIndex;
@@ -79,57 +90,29 @@ export default function CompareScreen() {
           );
         })}
 
-        <Text style={type.small}>{result.identityNote}</Text>
+        <LinearGradient colors={gradients.blush} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.note}>
+          <Icon name="shield" size={22} color={colors.brandDeep} />
+          <Text style={[type.small, styles.noteText]}>{result.identityNote}</Text>
+        </LinearGradient>
 
-        <View style={styles.buttons}>
+        <ButtonRow>
           <Button
             title={Platform.OS === 'web' ? 'Copy result as text' : 'Share result'}
             variant="secondary"
             onPress={() => shareText(compareToText(result))}
           />
           <Button title="Compare other photos" onPress={startOver} />
-        </View>
+        </ButtonRow>
       </Screen>
     );
   }
 
   // Choosing photos (also shown while comparing, and after an error so you can retry)
   const comparing = step.name === 'comparing';
-  return (
-    <Screen>
-      <Intro
-        label="Bonus · Compare"
-        title="Which photo should lead your profile?"
-        text="Add 2 or 3 photos of yourself. We rate each one with the same rules, rank them from most to least likeable, and explain why. We do not compare faces or check identity."
-      />
 
-      {/* The photos sit on a dark strip, like frames on a roll of film. */}
-      <View style={styles.strip}>
-        <View style={styles.slots}>
-          {[0, 1, 2].map((index) => {
-            const photo = photos[index];
-            const isNext = index === photos.length && !comparing; // only the next empty slot can be tapped
-            return (
-              <View key={index} style={styles.frame}>
-                {photo ? (
-                  <PhotoTile
-                    photo={photo}
-                    label={`Photo ${index + 1}`}
-                    onRemove={comparing ? undefined : () => removePhoto(index)}
-                  />
-                ) : (
-                  <EmptySlot index={index} enabled={isNext} onPress={addPhoto} />
-                )}
-                <Text style={styles.frameLabel}>
-                  {String(index + 1).padStart(2, '0')}
-                  {index === 2 ? ' · optional' : ''}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
-      </View>
-
+  // The error message and the main button. On a phone they come after the photos; on a wide screen, under the text.
+  const actions = (
+    <>
       {step.name === 'error' ? (
         <Notice tone="error" title="Something went wrong">
           {step.message}
@@ -146,16 +129,60 @@ export default function CompareScreen() {
           arrow={photos.length >= MIN_PHOTOS}
         />
       )}
+    </>
+  );
+
+  return (
+    <Screen title={SCREEN_TITLE}>
+      <Columns
+        center
+        left={
+          <>
+            <Intro
+              title="Which photo should lead your profile?"
+              text="Add 2 or 3 photos of yourself. We rate each one with the same rules, rank them from most to least likeable, and explain why. We do not compare faces or check identity."
+            />
+            {wide ? actions : null}
+          </>
+        }
+        right={
+          <View style={styles.tray}>
+            <View style={styles.slots}>
+              {[0, 1, 2].map((index) => {
+                const photo = photos[index];
+                const isNext = index === photos.length && !comparing; // only the next empty slot can be tapped
+                return (
+                  <View key={index} style={styles.slotColumn}>
+                    {photo ? (
+                      <PhotoTile
+                        photo={photo}
+                        label={`Photo ${index + 1}`}
+                        busy={comparing}
+                        onRemove={comparing ? undefined : () => removePhoto(index)}
+                      />
+                    ) : (
+                      <EmptySlot index={index} enabled={isNext} onPress={addPhoto} />
+                    )}
+                    {/* The third photo is optional: its empty slot says so. */}
+                    <Text style={[type.label, styles.slotLabel]}>{index === 2 && !photo ? 'Optional' : `Photo ${index + 1}`}</Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        }
+      />
+      {wide ? null : actions}
     </Screen>
   );
 }
 
-/** The small label, big title and one line of text at the top of the screen. */
-function Intro({ label, title, text }: { label: string; title: string; text: string }) {
+/** The big title and one line of text at the top of the screen. */
+function Intro({ title, text }: { title: string; text: string }) {
+  const wide = useIsWide();
   return (
     <FadeIn style={styles.intro}>
-      <Text style={type.label}>{label}</Text>
-      <Text style={type.headline} accessibilityRole="header">
+      <Text style={wide ? type.headlineWide : type.headline} accessibilityRole="header">
         {title}
       </Text>
       <Text style={type.lead}>{text}</Text>
@@ -163,10 +190,9 @@ function Intro({ label, title, text }: { label: string; title: string; text: str
   );
 }
 
-/** An empty frame. Only the next one can be tapped, so photos fill up in order. */
+/** An empty photo slot. Only the next one can be tapped, so photos fill up in order. */
 function EmptySlot({ index, enabled, onPress }: { index: number; enabled: boolean; onPress: () => void }) {
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
+  const { hovered, focused, handlers } = useHoverFocus();
 
   return (
     <Pressable
@@ -175,38 +201,49 @@ function EmptySlot({ index, enabled, onPress }: { index: number; enabled: boolea
       accessibilityRole="button"
       accessibilityLabel={`Add photo ${index + 1}`}
       accessibilityState={{ disabled: !enabled }}
-      onHoverIn={() => setHovered(true)}
-      onHoverOut={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
+      {...handlers}
       style={[
         styles.slot,
         styles.emptySlot,
+        glide,
         enabled ? styles.emptyEnabled : styles.emptyDisabled,
         enabled && (hovered || focused) && styles.emptyActive,
-        focused && styles.focused,
+        focused && focusRing,
       ]}
     >
-      <Text style={styles.plus}>+</Text>
-      <Text style={styles.addText}>{enabled ? 'Add photo' : ' '}</Text>
+      <View style={[styles.plus, enabled && styles.plusEnabled]}>
+        <Icon name="plus" size={22} color={enabled ? colors.onBrand : colors.inkFaint} />
+      </View>
+      {enabled ? <Text style={type.smallStrong}>Add photo</Text> : null}
     </Pressable>
   );
 }
 
-/** One chosen photo, with a remove (✕) button. */
-function PhotoTile({ photo, label, onRemove }: { photo: PickedPhoto; label: string; onRemove?: () => void }) {
+type PhotoTileProps = { photo: PickedPhoto; label: string; busy: boolean; onRemove?: () => void };
+
+/** One chosen photo, with a remove (✕) button. While comparing, it dims and shows a spinner. */
+function PhotoTile({ photo, label, busy, onRemove }: PhotoTileProps) {
+  const { focused, handlers } = useHoverFocus();
   return (
     <View style={styles.slot}>
-      <Image source={{ uri: photo.uri }} style={styles.slotImage} accessibilityLabel={label} />
+      <PhotoFrame uri={photo.uri} label={label} style={styles.slotPhoto} />
+      {busy ? (
+        <View style={styles.busy}>
+          <ActivityIndicator color={colors.onBrand} />
+        </View>
+      ) : null}
       {onRemove ? (
+        // The button is 44 px so it is easy to tap; the circle drawn inside it is smaller.
         <Pressable
           onPress={onRemove}
-          hitSlop={8}
-          style={styles.remove}
+          style={[styles.remove, focused && focusRing]}
           accessibilityRole="button"
           accessibilityLabel={`Remove ${label}`}
+          {...handlers}
         >
-          <Text style={styles.removeText}>✕</Text>
+          <View style={styles.removeCircle}>
+            <Icon name="close" size={16} color={colors.ink} />
+          </View>
         </Pressable>
       ) : null}
     </View>
@@ -216,92 +253,131 @@ function PhotoTile({ photo, label, onRemove }: { photo: PickedPhoto; label: stri
 type RankCardProps = {
   item: RankedPhoto;
   photo: PickedPhoto;
-  featured: boolean; // the winner gets a big photo
+  featured: boolean; // the winner gets a big photo and a magenta border
   open: boolean;
   onToggle: () => void;
 };
 
 /** One photo in the ranking: its place, rating, verdict and the reason for its place. */
 function RankCard({ item, photo, featured, open, onToggle }: RankCardProps) {
-  const color = verdictColor(item.report.verdict.level);
+  const wide = useIsWide();
+  const tone = tones[verdictTone(item.report.verdict.level)];
   const place = ORDINAL[item.rank - 1] ?? `number ${item.rank}`;
+  const label = `Photo ${item.photoIndex + 1}`;
 
-  return (
-    <View style={[styles.rankCard, featured && styles.rankFeatured]}>
-      <View style={featured ? styles.rankBodyFeatured : styles.rankBody}>
-        <Image
-          source={{ uri: photo.uri }}
-          style={featured ? styles.rankImageLarge : styles.rankImage}
-          resizeMode={featured ? 'contain' : 'cover'}
-          accessibilityLabel={`Photo ${item.photoIndex + 1}`}
-        />
-        <View style={styles.rankTexts}>
-          <Text style={[type.label, featured && { color: colors.accent }]}>Ranked {place}</Text>
-          <Text style={featured ? type.headline : type.title} accessibilityRole="header">
-            Photo {item.photoIndex + 1}
-          </Text>
-          <View accessible accessibilityLabel={`${item.report.rating} out of 10. ${item.report.verdict.title}.`}>
-            <View style={styles.rankScore}>
-              <Text style={[styles.rankNumber, { color }]}>{item.report.rating}</Text>
-              <Text style={type.label}>/10</Text>
-            </View>
-            <Text style={[type.smallStrong, { color }]}>{item.report.verdict.title}</Text>
-          </View>
-        </View>
+  // The top line: place and name on the left, the rating on the right. (The others also show a small photo here.)
+  const head = (
+    <View style={styles.rankHead}>
+      {featured ? null : <PhotoFrame uri={photo.uri} label={label} style={styles.rankPhotoSmall} />}
+      <View style={styles.rankTexts}>
+        {featured ? <Badge text="Most likeable" tone="brand" icon="heart" /> : null}
+        <Text style={type.label}>Ranked {place}</Text>
+        <Text style={featured ? type.headline : type.heading} accessibilityRole="header">
+          {label}
+        </Text>
       </View>
+      <ScoreRing rating={item.report.rating} color={tone.main} size={featured ? 104 : 80} />
+    </View>
+  );
+
+  const rest = (
+    <>
+      <Text style={[type.bodyStrong, { color: tone.main }]}>{item.report.verdict.title}</Text>
       <Text style={type.body}>{item.reason}</Text>
-      <Button title={open ? 'Hide full report' : 'See full report'} variant="secondary" onPress={onToggle} />
+      <Button
+        title={open ? 'Hide full report' : 'See full report'}
+        variant="secondary"
+        onPress={onToggle}
+        style={wide && styles.rankButton}
+      />
+    </>
+  );
+
+  if (!featured) {
+    return (
+      <View style={styles.rankCard}>
+        {head}
+        {rest}
+      </View>
+    );
+  }
+
+  // The winner: its photo is big. Above the text on a phone, next to it on a wide screen.
+  return (
+    <View style={[styles.rankCard, styles.rankFeatured, wide && styles.rankRow]}>
+      <PhotoFrame uri={photo.uri} label={label} style={wide ? styles.rankPhotoWide : styles.rankPhotoTop} />
+      <View style={[styles.rankBody, wide && styles.rankBodyWide]}>
+        {head}
+        {rest}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  intro: { gap: space.sm, paddingTop: space.md },
-  buttons: { gap: space.md },
+  intro: { gap: space.sm, maxWidth: 720 }, // a line of text longer than this is hard to read
 
-  // Film strip
-  strip: { backgroundColor: colors.night, borderRadius: radius.lg, padding: space.lg, paddingBottom: space.md },
+  // The tray with the three photo slots
+  tray: { backgroundColor: colors.card, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.line, padding: space.lg, ...shadow.card },
   slots: { flexDirection: 'row', gap: space.md },
-  frame: { flex: 1, gap: space.sm },
-  frameLabel: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 1, color: colors.nightSoft, textAlign: 'center' },
-  slot: { aspectRatio: 0.8, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: colors.nightRaised },
-  emptySlot: { borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: space.xs },
-  emptyEnabled: { borderColor: colors.nightSoft },
-  emptyDisabled: { borderColor: '#4A433C', opacity: 0.6 },
-  emptyActive: { backgroundColor: '#2E2924', borderColor: colors.nightText },
-  focused: { outlineColor: colors.accentOnNight, outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 3 },
-  plus: { fontFamily: fonts.body, fontSize: 30, lineHeight: 34, color: colors.nightText },
-  addText: { fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', color: colors.nightSoft },
-  slotImage: { flex: 1 },
-  remove: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(21, 18, 15, 0.78)',
+  slotColumn: { flex: 1, gap: space.sm },
+  slotLabel: { textAlign: 'center' },
+  slot: { aspectRatio: 0.8, borderRadius: radius.md },
+  slotPhoto: { flex: 1, borderRadius: radius.md },
+  emptySlot: { borderWidth: 2, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  emptyEnabled: { borderColor: colors.brand, backgroundColor: colors.tint },
+  emptyDisabled: { borderColor: colors.lineStrong, backgroundColor: colors.page },
+  emptyActive: { backgroundColor: colors.card, transform: [{ translateY: -2 }] },
+  plus: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.round,
+    backgroundColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  removeText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.nightText },
+  plusEnabled: { backgroundColor: colors.brand },
+  busy: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: radius.md,
+    backgroundColor: colors.scrim,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  remove: { position: 'absolute', top: 0, right: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.round },
+  removeCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: radius.round,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow.card,
+  },
 
   // Ranking
-  rankBlock: { gap: space.md },
+  rankBlock: { gap: space.xl },
   rankCard: {
-    backgroundColor: colors.paperRaised,
-    borderRadius: radius.lg,
+    backgroundColor: colors.card,
+    borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.rule,
+    borderColor: colors.line,
     padding: space.xl,
-    gap: space.lg,
+    gap: space.md,
+    ...shadow.card,
   },
-  rankFeatured: { borderColor: colors.ink },
-  rankBody: { flexDirection: 'row', gap: space.lg, alignItems: 'center' },
-  rankBodyFeatured: { gap: space.lg },
-  rankImage: { width: 88, height: 110, borderRadius: radius.sm, backgroundColor: colors.paperSunken },
-  rankImageLarge: { width: '100%', height: 320, borderRadius: radius.md, backgroundColor: colors.paperSunken },
+  rankFeatured: { borderWidth: 2, borderColor: colors.brand, ...shadow.lifted },
+  rankRow: { flexDirection: 'row', gap: space.xxl, alignItems: 'center' },
+  rankBody: { gap: space.md },
+  rankBodyWide: { flex: 1 },
+  rankHead: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   rankTexts: { flex: 1, gap: space.xs },
-  rankScore: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
-  rankNumber: { fontFamily: fonts.display, fontSize: 40, lineHeight: 44 },
+  rankPhotoSmall: { width: 72, height: 90, borderRadius: radius.md },
+  rankPhotoTop: { height: 300 },
+  rankPhotoWide: { width: 300, height: 375 },
+  rankButton: { alignSelf: 'flex-start' },
+
+  // The "same person" note
+  note: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.md, padding: space.lg },
+  noteText: { flex: 1, color: colors.ink },
 });

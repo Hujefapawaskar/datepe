@@ -1,30 +1,35 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, StyleSheet } from 'react-native';
-import { colors, radius } from '../theme';
+import { AccessibilityInfo, ActivityIndicator, Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { colors, gradients, radius, shadow, space, type } from '../theme';
 import type { PickedPhoto } from '../utils/pickPhoto';
-import { Viewfinder } from './Viewfinder';
+import { useIsWide } from '../utils/useIsWide';
+import { PhotoFrame } from './PhotoFrame';
 
 type Props = {
   photo: PickedPhoto;
   scanning?: boolean; // true while the server analyzes it
-  size?: 'large' | 'small';
 };
 
 /**
- * Shows the whole chosen photo (nothing cropped) in a viewfinder frame, so you see exactly what gets rated.
- * While `scanning`, the photo dims and a line of light sweeps over it.
+ * The big preview of the chosen photo, so you see exactly what gets rated.
+ * While `scanning`, the photo dims, a line of light sweeps over it, and a small pill says "Analyzing…".
  */
-export function PhotoPreview({ photo, scanning = false, size = 'large' }: Props) {
+export function PhotoPreview({ photo, scanning = false }: Props) {
+  const wide = useIsWide();
   return (
-    <Viewfinder style={[styles.frame, size === 'large' ? styles.large : styles.small]} inset={12}>
-      <Image
-        source={{ uri: photo.uri }}
-        style={[styles.image, scanning && styles.dimmed]}
-        resizeMode="contain"
-        accessibilityLabel="The photo you chose"
-      />
-      {scanning ? <ScanLine /> : null}
-    </Viewfinder>
+    <View style={[styles.card, wide ? styles.tall : styles.short]}>
+      <PhotoFrame uri={photo.uri} label="The photo you chose" style={styles.frame} />
+      {scanning ? (
+        <View style={styles.overlay}>
+          <ScanLine />
+          <View style={styles.pill}>
+            <ActivityIndicator size="small" color={colors.brand} />
+            <Text style={type.smallStrong}>Analyzing…</Text>
+          </View>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -49,22 +54,42 @@ function ScanLine() {
     };
   }, [position]);
 
-  const top = position.interpolate({ inputRange: [0, 1], outputRange: ['8%', '92%'] });
-  return <Animated.View style={[styles.scanLine, { top }]} />;
+  const top = position.interpolate({ inputRange: [0, 1], outputRange: ['6%', '94%'] });
+  return (
+    <Animated.View style={[styles.scanLine, { top }]}>
+      <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.scanFill} />
+    </Animated.View>
+  );
 }
 
 const styles = StyleSheet.create({
-  frame: { backgroundColor: colors.paperSunken, borderRadius: radius.lg, overflow: 'hidden' },
-  large: { height: 380 },
-  small: { height: 240 },
-  image: { width: '100%', height: '100%' },
-  dimmed: { opacity: 0.45 },
-  scanLine: {
+  // The white edge and shadow make the preview look like a printed photo lying on the page.
+  card: { backgroundColor: colors.card, borderRadius: radius.xl, padding: space.sm, ...shadow.card },
+  short: { height: 400 },
+  tall: { height: 540 },
+  frame: { flex: 1 },
+  overlay: {
     position: 'absolute',
-    left: 12,
-    right: 12,
-    height: 2,
-    backgroundColor: colors.accent,
-    boxShadow: '0px 0px 14px 3px rgba(163, 50, 75, 0.55)',
+    top: space.sm,
+    left: space.sm,
+    right: space.sm,
+    bottom: space.sm,
+    borderRadius: radius.lg,
+    backgroundColor: colors.scrim,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  scanLine: { position: 'absolute', left: 0, right: 0, height: 3 },
+  scanFill: { flex: 1, ...shadow.scan },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    backgroundColor: colors.card,
+    borderRadius: radius.round,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+    ...shadow.lifted,
   },
 });

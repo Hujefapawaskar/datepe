@@ -30,11 +30,12 @@ export const COMPATIBLE_PROVIDERS: Record<Exclude<AiProvider, 'claude'>, Compati
   gemini: {
     name: 'Google Gemini (free tier)',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    defaultModel: 'gemini-3.8-flash',
+    // Flash-Lite: answers in 2-3 s and has higher free limits than gemini-3.8-flash (40-85 s, often "busy").
+    defaultModel: 'gemini-3.5-flash-lite',
     keyName: 'GEMINI_API_KEY',
     keyUrl: 'https://aistudio.google.com/apikey',
-    timeoutMs: 90_000, // usually 20-30 s, but slower at busy times; the app gives up after 120 s
-    // Describing a photo is simple, so Gemini can think less (its default is "medium"; it can't be turned off).
+    timeoutMs: 90_000, // room for busy times (a bigger model in AI_MODEL can take over 60 s); the app gives up after 120 s
+    // Describing a photo is simple, so Gemini can think less (its default is "medium").
     reasoningEffort: 'low',
   },
   groq: {

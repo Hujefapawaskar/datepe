@@ -1,25 +1,30 @@
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { fonts, radius, space, tint } from '../theme';
+import { fonts, radius, space, tones, type Tone } from '../theme';
+import { Icon, type IconName } from './Icon';
 
-type Props = { text: string; color: string; style?: StyleProp<ViewStyle> };
+type Props = { text: string; tone: Tone; icon?: IconName; style?: StyleProp<ViewStyle> };
 
-/** A small label in capitals, e.g. "Quick fix" or "+0.8 points". */
-export function Badge({ text, color, style }: Props) {
+/** A small pill, e.g. "Quick fix" or "+0.8 points". The tone picks its colours (see theme.ts). */
+export function Badge({ text, tone, icon, style }: Props) {
+  const { main, soft } = tones[tone];
   return (
-    <View style={[styles.badge, { backgroundColor: tint(color, '12'), borderColor: tint(color, '40') }, style]}>
-      <Text style={[styles.text, { color }]}>{text}</Text>
+    <View style={[styles.badge, { backgroundColor: soft }, style]}>
+      {icon ? <Icon name={icon} size={14} color={main} /> : null}
+      <Text style={[styles.text, { color: main }]}>{text}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // alignSelf keeps the badge as wide as its text; pass style={{ alignSelf: 'center' }} to centre it.
+  // alignSelf keeps the badge as wide as its text.
   badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs + 2,
     borderRadius: radius.round,
-    borderWidth: 1,
-    paddingHorizontal: space.sm + 2,
-    paddingVertical: 3,
+    paddingHorizontal: space.md,
+    paddingVertical: 5,
     alignSelf: 'flex-start',
   },
-  text: { fontFamily: fonts.mono, fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase' },
+  text: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 18 },
 });

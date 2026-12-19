@@ -161,7 +161,7 @@ async function postWithOneRetry(url: string, body: unknown, apiKey: string | und
   return send();
 }
 
-/** A second try needs about this long to be worth it (Gemini usually answers in 20-30 s). */
+/** Only try again if at least this much time is left (a busy model can take this long to answer). */
 const MIN_TIME_FOR_RETRY_MS = 20_000;
 
 /** How long to wait before trying again, or null if trying again won't help. */

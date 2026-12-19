@@ -5,12 +5,16 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { getHealth } from '../api/photoApi';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
-import { Card } from '../components/Card';
+import { Columns } from '../components/Columns';
 import { FadeIn } from '../components/FadeIn';
+import { HeroShowcase } from '../components/HeroShowcase';
+import { Icon, type IconName } from '../components/Icon';
 import { Notice } from '../components/Notice';
 import { Screen } from '../components/Screen';
-import { colors, fonts, radius, shadow, space, type } from '../theme';
+import { colors, focusRing, fonts, glide, gradients, radius, shadow, space, type } from '../theme';
 import type { HealthInfo } from '../types';
+import { useHoverFocus } from '../utils/useHoverFocus';
+import { useIsWide } from '../utils/useIsWide';
 
 /** What we know about the server. Exactly one of these at a time. */
 type ServerState =
@@ -18,8 +22,17 @@ type ServerState =
   | { status: 'online'; health: HealthInfo }
   | { status: 'offline'; message: string };
 
-/** HOME SCREEN: what the app does, whether the server is reachable, and the two ways to start. */
+const STEPS = [
+  { title: 'We measure the pixels', text: 'Light, sharpness, size and shape, straight from the photo. No AI involved.' },
+  { title: 'An AI describes the photo', text: 'Framing, expression, background. It never rates your looks.' },
+  { title: 'Clear rules decide the score', text: 'They double-check the AI, and find the fixes worth the most points.' },
+];
+
+const PROMISES = ['No face recognition', 'No rating of your looks', 'Photos are never saved on our server'];
+
+/** HOME SCREEN: what the app does, the two ways to start, how it works, and the fairness promise. */
 export default function HomeScreen() {
+  const wide = useIsWide();
   const [server, setServer] = useState<ServerState>({ status: 'checking' });
   const [attempt, setAttempt] = useState(0); // increase it to check the server again
 
@@ -41,86 +54,102 @@ export default function HomeScreen() {
 
   return (
     <Screen>
-      {/* The dark banner at the top, with an example report "printed" on the right. */}
-      <FadeIn>
-        <LinearGradient colors={[colors.nightRaised, colors.night]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-          <View style={styles.heroText}>
-            <Text style={[type.label, styles.heroLabel]}>Profile photo review</Text>
-            <Text style={styles.heroTitle} accessibilityRole="header">
-              Is this photo <Text style={styles.heroTitleItalic}>the one?</Text>
-            </Text>
-            <Text style={styles.heroLead}>
-              Get a clear verdict, a rating out of 10, the reasons behind it, and the fixes worth the most points.
-            </Text>
-          </View>
-          <SamplePrint />
-        </LinearGradient>
+      {/* The top of the page: the headline and the two ways to start, next to the example picture. */}
+      <Columns
+        center
+        leftShare={1.1}
+        left={
+          <>
+            <FadeIn style={styles.intro}>
+              <Badge text="Rates the photo, never your looks" tone="brand" icon="sparkle" />
+              <Text style={wide ? type.heroWide : type.hero} accessibilityRole="header">
+                Is this photo <Text style={styles.heroAccent}>the one?</Text>
+              </Text>
+              <Text style={[type.lead, wide && styles.leadWide]}>
+                Get a clear verdict, a rating out of 10, the reasons behind it, and the fixes worth the most points.
+              </Text>
+            </FadeIn>
+
+            <ServerStatus server={server} onCheckAgain={checkAgain} />
+
+            <FadeIn delay={90} style={styles.entries}>
+              <EntryCard
+                primary
+                icon="photo"
+                title="Rate one photo"
+                text="Verdict, rating out of 10, strengths and weaknesses, and how to improve it."
+                href="/analyze"
+              />
+              <EntryCard
+                icon="photos"
+                title="Compare 2 or 3 photos"
+                text="We rate each photo of you the same way, rank them, and explain the order."
+                href="/compare"
+                badge="Bonus"
+              />
+            </FadeIn>
+          </>
+        }
+        right={
+          <FadeIn delay={180}>
+            <HeroShowcase big={wide} />
+          </FadeIn>
+        }
+      />
+
+      <FadeIn delay={270} style={styles.section}>
+        <Text style={wide ? type.headlineWide : type.headline} accessibilityRole="header">
+          How it works
+        </Text>
+        <View style={wide ? styles.stepsRow : styles.stepsStack}>
+          {STEPS.map((step, index) => (
+            <View key={step.title} style={[styles.step, wide && styles.stepWide]}>
+              <View style={styles.stepNumber}>
+                <Text style={styles.stepNumberText}>{index + 1}</Text>
+              </View>
+              <View style={styles.stepTexts}>
+                <Text style={type.title}>{step.title}</Text>
+                <Text style={[type.body, styles.soft]}>{step.text}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
       </FadeIn>
 
-      <ServerStatus server={server} onCheckAgain={checkAgain} />
-
-      <FadeIn delay={90} style={styles.actions}>
-        <ActionRow
-          number="01"
-          title="Rate one photo"
-          text="Verdict, rating out of 10, strengths and weaknesses, and how to improve it."
-          href="/analyze"
-        />
-        <ActionRow
-          number="02"
-          title="Compare 2 or 3 photos"
-          text="We rate each photo of you the same way, rank them, and explain the order."
-          href="/compare"
-          badge="Bonus"
-        />
-      </FadeIn>
-
-      <FadeIn delay={180}>
-        <Card title="How it works">
-          <Step number={1} text="We measure the pixels: light, sharpness, size and shape." />
-          <Step number={2} text="An AI describes what is in the photo (framing, expression, background). It never rates your looks." />
-          <Step number={3} text="Clear rules turn that into a score, double-check the AI, and find the fixes worth the most points." />
-        </Card>
-      </FadeIn>
-
-      <FadeIn delay={270}>
-        <View style={styles.promise}>
-          <Text style={styles.promiseTitle} accessibilityRole="header">
+      {/* The fairness promise */}
+      <LinearGradient
+        colors={gradients.blush}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.promise, wide && styles.promiseWide]}
+      >
+        <View style={styles.promiseIcon}>
+          <Icon name="shield" size={26} color={colors.brandDeep} />
+        </View>
+        <View style={styles.promiseTexts}>
+          <Text style={type.heading} accessibilityRole="header">
             We rate the photo, not you.
           </Text>
-          <Text style={type.small}>
+          <Text style={[type.body, styles.soft]}>
             No face recognition, and no judging of looks, age, gender, skin tone or background. Our server keeps photos
             in memory only and never saves them; a smaller copy goes to the AI service so it can describe the photo.
           </Text>
+          <View style={styles.promiseChips}>
+            {PROMISES.map((promise) => (
+              <View key={promise} style={styles.promiseChip}>
+                <Icon name="check" size={16} color={colors.good} />
+                <Text style={type.smallStrong}>{promise}</Text>
+              </View>
+            ))}
+          </View>
         </View>
-      </FadeIn>
+      </LinearGradient>
     </Screen>
   );
 }
 
-/** A small example report, tilted like a printed photo lying on a table. Only an illustration. */
-function SamplePrint() {
-  return (
-    <View
-      style={styles.print}
-      accessible
-      accessibilityLabel="Example report: 6 out of 10, usable but improve it first. Top tip: take off your sunglasses, worth 2.6 points."
-    >
-      <Text style={type.label}>Example report</Text>
-      <View style={styles.printScore}>
-        <Text style={[styles.printNumber, { color: colors.okay }]}>6</Text>
-        <Text style={type.label}>/ 10</Text>
-      </View>
-      <Text style={[type.smallStrong, { color: colors.okay }]}>! Usable, but improve it first</Text>
-      <View style={styles.printRule} />
-      <Badge text="+2.6 points" color={colors.accent} />
-      <Text style={[type.small, { color: colors.ink }]}>Take off your sunglasses</Text>
-    </View>
-  );
-}
-
 /**
- * A warning under the banner, shown only when something is wrong.
+ * A warning under the headline, shown only when something is wrong.
  * While checking, and when everything works, it shows nothing.
  */
 function ServerStatus({ server, onCheckAgain }: { server: ServerState; onCheckAgain: () => void }) {
@@ -146,129 +175,135 @@ function ServerStatus({ server, onCheckAgain }: { server: ServerState; onCheckAg
   );
 }
 
-type ActionRowProps = { number: string; title: string; text: string; href: Href; badge?: string };
+type EntryCardProps = {
+  icon: IconName;
+  title: string;
+  text: string;
+  href: Href;
+  primary?: boolean; // the main choice is filled with magenta; the other one is white
+  badge?: string;
+};
 
-/** One of the two big choices. The arrow circle fills in when you point at it or focus it with the keyboard. */
-function ActionRow({ number, title, text, href, badge }: ActionRowProps) {
+/** One of the two big choices. It lifts when you point at it, and shows a ring when focused with the keyboard. */
+function EntryCard({ icon, title, text, href, primary = false, badge }: EntryCardProps) {
   const router = useRouter();
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const active = hovered || focused;
+  const { hovered, focused, handlers } = useHoverFocus();
+  const textColor = primary ? colors.onBrand : colors.ink;
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${text}`}
       onPress={() => router.push(href)}
-      onHoverIn={() => setHovered(true)}
-      onHoverOut={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
+      {...handlers}
       style={({ pressed }) => [
-        styles.action,
-        active && styles.actionActive,
-        pressed && styles.actionPressed,
-        focused && styles.focused,
+        styles.entry,
+        glide,
+        primary ? styles.entryPrimary : styles.entryPlain,
+        hovered && styles.entryHover,
+        hovered && primary && styles.entryPrimaryHover,
+        pressed && styles.entryPressed,
+        focused && focusRing,
       ]}
     >
-      <Text style={styles.actionNumber}>{number}</Text>
-      <View style={styles.actionText}>
-        <View style={styles.actionTitleRow}>
-          <Text style={type.title}>{title}</Text>
-          {badge ? <Badge text={badge} color={colors.accent} /> : null}
+      <View style={[styles.entryIcon, primary && styles.entryIconPrimary]}>
+        <Icon name={icon} size={24} color={primary ? colors.brand : colors.brandDeep} />
+      </View>
+      <View style={styles.entryTexts}>
+        <View style={styles.entryTitleRow}>
+          <Text style={[type.title, { color: textColor }]}>{title}</Text>
+          {badge ? <Badge text={badge} tone="brand" /> : null}
         </View>
-        <Text style={type.small}>{text}</Text>
+        <Text style={[type.small, { color: primary ? colors.onBrand : colors.inkSoft }]}>{text}</Text>
       </View>
-      <View style={[styles.arrow, active && styles.arrowActive]}>
-        <Text style={[styles.arrowText, active && styles.arrowTextActive]}>→</Text>
-      </View>
+      <Icon name="arrowRight" size={22} color={textColor} />
     </Pressable>
   );
 }
 
-/** One numbered line in "How it works". */
-function Step({ number, text }: { number: number; text: string }) {
-  return (
-    <View style={styles.step}>
-      <Text style={styles.stepNumber}>{String(number).padStart(2, '0')}</Text>
-      <Text style={[type.body, styles.stepText]}>{text}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  // Banner
-  hero: {
-    borderRadius: radius.xl,
-    padding: space.xl,
-    paddingVertical: space.xxl,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'center', // centres the example report when it wraps below the text
-    gap: space.xl,
-    overflow: 'hidden',
-  },
-  heroText: { flex: 1, minWidth: 260, gap: space.md },
-  heroLabel: { color: colors.nightSoft },
-  heroTitle: { fontFamily: fonts.display, fontSize: 48, lineHeight: 52, letterSpacing: -0.5, color: colors.nightText },
-  heroTitleItalic: { fontFamily: fonts.displayItalic, color: colors.accentOnNight },
-  heroLead: { fontFamily: fonts.body, fontSize: 17, lineHeight: 26, color: colors.nightSoft },
-
-  // The example report
-  print: {
-    width: 216,
-    backgroundColor: colors.paperRaised,
-    borderRadius: radius.md,
-    padding: space.lg,
-    gap: space.sm,
-    transform: [{ rotate: '-2.5deg' }],
-    ...shadow,
-  },
-  printScore: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
-  printNumber: { fontFamily: fonts.display, fontSize: 64, lineHeight: 68 },
-  printRule: { height: 1, backgroundColor: colors.rule, marginVertical: space.xs },
+  // Headline
+  intro: { gap: space.lg, alignItems: 'flex-start' },
+  heroAccent: { color: colors.brand },
+  leadWide: { fontSize: 19, lineHeight: 30, maxWidth: 520 },
+  soft: { color: colors.inkSoft },
 
   // Server status
   statusBlock: { gap: space.md },
 
   // The two choices
-  actions: { gap: space.md },
-  action: {
+  entries: { gap: space.md },
+  entry: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.lg,
-    backgroundColor: colors.paperRaised,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.rule,
-    padding: space.xl,
+    padding: space.lg + 2,
+    minHeight: 96,
   },
-  actionActive: { borderColor: colors.ink },
-  actionPressed: { transform: [{ scale: 0.99 }] },
-  focused: { outlineColor: colors.accent, outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 3 },
-  actionNumber: { fontFamily: fonts.mono, fontSize: 13, letterSpacing: 1, color: colors.accent, alignSelf: 'flex-start', paddingTop: 7 },
-  actionText: { flex: 1, gap: space.xs },
-  actionTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
-  arrow: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.ink,
+  entryPrimary: { backgroundColor: colors.brand, ...shadow.brand },
+  entryPrimaryHover: { backgroundColor: colors.brandDeep },
+  entryPlain: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, ...shadow.card },
+  entryHover: { transform: [{ translateY: -2 }], ...shadow.lifted },
+  entryPressed: { transform: [{ scale: 0.99 }] },
+  entryIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.md,
+    backgroundColor: colors.tint,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  arrowActive: { backgroundColor: colors.ink },
-  arrowText: { fontFamily: fonts.medium, fontSize: 18, color: colors.ink },
-  arrowTextActive: { color: colors.paperRaised },
+  entryIconPrimary: { backgroundColor: colors.card },
+  entryTexts: { flex: 1, gap: 2 },
+  entryTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
 
   // How it works
-  step: { flexDirection: 'row', gap: space.lg },
-  stepNumber: { fontFamily: fonts.mono, fontSize: 13, lineHeight: 24, letterSpacing: 1, color: colors.accent },
-  stepText: { flex: 1 },
+  section: { gap: space.xl, paddingTop: space.xl },
+  stepsStack: { gap: space.md },
+  stepsRow: { flexDirection: 'row', gap: space.xl },
+  step: {
+    flexDirection: 'row',
+    gap: space.lg,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: space.xl,
+    ...shadow.card,
+  },
+  stepWide: { flex: 1, flexDirection: 'column' },
+  stepNumber: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.round,
+    backgroundColor: colors.tint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepNumberText: { fontFamily: fonts.extrabold, fontSize: 17, lineHeight: 22, color: colors.brandDeep },
+  stepTexts: { flex: 1, gap: space.xs },
 
   // The fairness promise
-  promise: { borderLeftWidth: 2, borderLeftColor: colors.accent, paddingLeft: space.lg, gap: space.sm },
-  promiseTitle: { fontFamily: fonts.displayItalic, fontSize: 26, lineHeight: 32, color: colors.ink },
+  promise: { borderRadius: radius.xl, padding: space.xl, gap: space.lg },
+  promiseWide: { flexDirection: 'row', padding: space.xxl + space.sm, gap: space.xl },
+  promiseIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.md,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  promiseTexts: { flex: 1, gap: space.md },
+  promiseChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },
+  promiseChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs + 2,
+    backgroundColor: colors.card,
+    borderRadius: radius.round,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs + 2,
+  },
 });

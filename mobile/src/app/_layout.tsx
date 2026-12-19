@@ -1,27 +1,24 @@
-import { InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
-import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
+import { PlusJakartaSans_400Regular } from '@expo-google-fonts/plus-jakarta-sans/400Regular';
+import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
+import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans/800ExtraBold';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { colors, fonts } from '../theme';
+import { colors } from '../theme';
 
 /**
  * The root layout. It loads the fonts, then wraps every screen in a "Stack" navigator:
- * screens slide in on top of each other, with a back button in the header.
+ * screens slide in on top of each other, and going back removes the top one.
  *
  * Expo Router rule: every file in src/app/ is a screen, and its file name is its URL
  * (index.tsx → "/", analyze.tsx → "/analyze", compare.tsx → "/compare").
  */
 export default function RootLayout() {
-  // The names on the left are the family names used in theme.ts (fonts.display etc.).
+  // The names on the left are the family names used in theme.ts (fonts.regular etc.).
   const [fontsLoaded, fontError] = useFonts({
-    InstrumentSerif_400Regular,
-    InstrumentSerif_400Regular_Italic,
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    JetBrainsMono_500Medium,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
   });
 
   // Draw nothing for the moment the fonts take to load. If they fail, carry on with the system font.
@@ -32,13 +29,11 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: colors.paper },
-          headerShadowVisible: false, // no line under the header: it blends into the page
-          headerTintColor: colors.ink,
-          headerTitleStyle: { fontFamily: fonts.display, fontSize: 22 },
-          contentStyle: { backgroundColor: colors.paper },
+          headerShown: false, // we draw our own top bar (components/TopBar.tsx), so it lines up with the content
+          contentStyle: { backgroundColor: colors.page },
         }}
       >
+        {/* `title` is the name of the browser tab on the web. */}
         <Stack.Screen name="index" options={{ title: 'Profile Photo Analyzer' }} />
         <Stack.Screen name="analyze" options={{ title: 'Rate one photo' }} />
         <Stack.Screen name="compare" options={{ title: 'Compare photos' }} />

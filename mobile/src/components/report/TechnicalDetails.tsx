@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { colors, space, type } from '../../theme';
 import type { PhotoMeasurements } from '../../types';
 
-/** The raw numbers the server measured from the pixels (no AI involved), shown like a camera's spec sheet. */
+/** The raw numbers the server measured from the pixels (no AI involved). */
 export function TechnicalDetails({ measurements: m }: { measurements: PhotoMeasurements }) {
   const rows: [string, string][] = [
     ['Size', `${m.width} × ${m.height} px`],
@@ -32,8 +32,8 @@ function describeShape(aspectRatio: number): string {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: space.md, paddingVertical: space.sm },
-  divided: { borderTopWidth: 1, borderTopColor: colors.rule },
-  label: { width: 96, paddingTop: 3 },
+  row: { flexDirection: 'row', gap: space.md, paddingVertical: space.md },
+  divided: { borderTopWidth: 1, borderTopColor: colors.line },
+  label: { width: 88, paddingTop: 2 },
   value: { flex: 1, color: colors.ink },
 });

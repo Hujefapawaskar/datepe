@@ -1,19 +1,26 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { analyzePhoto } from '../api/photoApi';
 import { AnalyzingView } from '../components/AnalyzingView';
+import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
+import { ButtonRow } from '../components/ButtonRow';
 import { Card } from '../components/Card';
+import { Columns } from '../components/Columns';
 import { FadeIn } from '../components/FadeIn';
+import { Icon } from '../components/Icon';
 import { Notice } from '../components/Notice';
 import { PhotoPreview } from '../components/PhotoPreview';
 import { ReportView } from '../components/report/ReportView';
 import { Screen } from '../components/Screen';
-import { Viewfinder } from '../components/Viewfinder';
-import { colors, fonts, radius, space, type } from '../theme';
+import { Steps } from '../components/Steps';
+import { colors, focusRing, glide, gradients, radius, shadow, space, type } from '../theme';
 import type { PhotoReport } from '../types';
 import { canUseCamera, pickFromLibrary, takePhoto, type PickedPhoto } from '../utils/pickPhoto';
 import { reportToText, shareText } from '../utils/shareReport';
+import { useHoverFocus } from '../utils/useHoverFocus';
+import { useIsWide } from '../utils/useIsWide';
 
 /**
  * The screen is always in exactly ONE of these steps.
@@ -25,6 +32,20 @@ type Step =
   | { name: 'analyzing'; photo: PickedPhoto } // waiting for the server
   | { name: 'done'; photo: PickedPhoto; report: PhotoReport } // report received
   | { name: 'error'; photo: PickedPhoto; message: string }; // something went wrong
+
+/** The name in the top bar. */
+const SCREEN_TITLE = 'Rate one photo';
+
+/** The seven things the report scores (the server decides their weights). */
+const FACTORS = [
+  'Face visibility',
+  'Expression & eye contact',
+  'Lighting',
+  'Pose & framing',
+  'Sharpness',
+  'Background',
+  'Authenticity',
+];
 
 /** RATE ONE PHOTO: choose → preview → analyze → report. */
 export default function AnalyzeScreen() {
@@ -48,77 +69,107 @@ export default function AnalyzeScreen() {
   // Step 1: no photo yet.
   if (step.name === 'choose') {
     return (
-      <Screen>
-        <Intro
-          label="Step 1 of 3 · Choose"
-          title="Choose one photo"
-          text="Pick the photo you are thinking of using as your main profile photo."
+      <Screen title={SCREEN_TITLE}>
+        <Steps current={1} />
+        <Columns
+          leftShare={1.2}
+          left={
+            <>
+              <Intro title="Choose one photo" text="Pick the photo you are thinking of using as your main profile photo." />
+              <UploadZone onPress={() => choose('library')} />
+              {canUseCamera ? <Button title="Take a photo" variant="secondary" onPress={() => choose('camera')} /> : null}
+            </>
+          }
+          right={
+            <>
+              <Card title="For the most accurate result" icon="sparkle">
+                <Tip text="Use the original photo, not a screenshot." />
+                <Tip text="JPG, PNG or WEBP, up to 15 MB." />
+                <Tip text="Rate one photo at a time. To pick between photos, use Compare." />
+              </Card>
+              <Card title="What we look at" icon="check">
+                <View style={styles.factors}>
+                  {FACTORS.map((factor) => (
+                    <Badge key={factor} text={factor} tone="brand" />
+                  ))}
+                </View>
+                <Text style={type.small}>Each one has a weight. Your report shows the score for every one of them.</Text>
+              </Card>
+            </>
+          }
         />
-        <DropZone onPress={() => choose('library')} />
-        {canUseCamera ? <Button title="Take a photo" variant="secondary" onPress={() => choose('camera')} /> : null}
-        <Card title="For the most accurate result">
-          <Tip text="Use the original photo, not a screenshot." />
-          <Tip text="JPG, PNG or WEBP, up to 15 MB." />
-          <Tip text="Rate one photo at a time. To pick between photos, use Compare." />
-        </Card>
       </Screen>
     );
   }
 
-  // Steps 2-5: a photo is chosen.
+  // Step 3: the report.
+  if (step.name === 'done') {
+    return (
+      <Screen title={SCREEN_TITLE}>
+        <Steps current={3} />
+        <ReportView report={step.report} photoUri={step.photo.uri} />
+        <ButtonRow>
+          <Button
+            title={Platform.OS === 'web' ? 'Copy report as text' : 'Share report'}
+            variant="secondary"
+            onPress={() => shareText(reportToText(step.report))}
+          />
+          <Button title="Analyze another photo" onPress={() => setStep({ name: 'choose' })} />
+        </ButtonRow>
+      </Screen>
+    );
+  }
+
+  // Step 2: a photo is chosen. It is being checked by you (ready), by the server (analyzing), or it failed (error).
   const { photo } = step;
-  const done = step.name === 'done';
   return (
-    <Screen>
-      {step.name === 'ready' ? (
-        <Intro label="Step 2 of 3 · Check" title="Is this the right photo?" text="This is exactly what gets rated. Nothing is cropped." />
-      ) : null}
-      {done ? <Text style={type.label}>Step 3 of 3 · Your report</Text> : null}
+    <Screen title={SCREEN_TITLE}>
+      <Steps current={2} />
+      <Columns
+        center
+        left={<PhotoPreview photo={photo} scanning={step.name === 'analyzing'} />}
+        right={
+          <>
+            {step.name === 'ready' ? (
+              <>
+                <Intro title="Is this the right photo?" text="This is exactly what gets rated. Nothing is cropped." />
+                <View style={styles.buttons}>
+                  <Button title="Analyze this photo" arrow onPress={() => analyze(photo)} />
+                  <Button title="Choose a different photo" variant="secondary" onPress={() => choose('library')} />
+                </View>
+                <View style={styles.privacy}>
+                  <Icon name="shield" size={18} color={colors.inkFaint} />
+                  <Text style={[type.small, styles.privacyText]}>
+                    Our server never saves your photo. A smaller copy goes to the AI service so it can describe it.
+                  </Text>
+                </View>
+              </>
+            ) : null}
 
-      <PhotoPreview photo={photo} scanning={step.name === 'analyzing'} size={done ? 'small' : 'large'} />
+            {step.name === 'analyzing' ? <AnalyzingView /> : null}
 
-      {step.name === 'ready' ? (
-        <View style={styles.buttons}>
-          <Button title="Analyze this photo" arrow onPress={() => analyze(photo)} />
-          <Button title="Choose a different photo" variant="secondary" onPress={() => choose('library')} />
-        </View>
-      ) : null}
-
-      {step.name === 'analyzing' ? <AnalyzingView /> : null}
-
-      {step.name === 'error' ? (
-        <FadeIn style={styles.buttons}>
-          <Notice tone="error" title="Something went wrong">
-            {step.message}
-          </Notice>
-          <Button title="Try again" onPress={() => analyze(photo)} />
-          <Button title="Choose a different photo" variant="secondary" onPress={() => choose('library')} />
-        </FadeIn>
-      ) : null}
-
-      {step.name === 'done' ? (
-        <>
-          <ReportView report={step.report} />
-          <View style={styles.buttons}>
-            <Button
-              title={Platform.OS === 'web' ? 'Copy report as text' : 'Share report'}
-              variant="secondary"
-              onPress={() => shareText(reportToText(step.report))}
-            />
-            <Button title="Analyze another photo" onPress={() => setStep({ name: 'choose' })} />
-          </View>
-        </>
-      ) : null}
+            {step.name === 'error' ? (
+              <FadeIn style={styles.buttons}>
+                <Notice tone="error" title="Something went wrong">
+                  {step.message}
+                </Notice>
+                <Button title="Try again" onPress={() => analyze(photo)} />
+                <Button title="Choose a different photo" variant="secondary" onPress={() => choose('library')} />
+              </FadeIn>
+            ) : null}
+          </>
+        }
+      />
     </Screen>
   );
 }
 
-/** The small label, big title and one line of text at the top of a step. */
-function Intro({ label, title, text }: { label: string; title: string; text: string }) {
+/** The big title and one line of text at the top of a step. */
+function Intro({ title, text }: { title: string; text: string }) {
+  const wide = useIsWide();
   return (
     <FadeIn style={styles.intro}>
-      <Text style={type.label}>{label}</Text>
-      <Text style={type.headline} accessibilityRole="header">
+      <Text style={wide ? type.headlineWide : type.headline} accessibilityRole="header">
         {title}
       </Text>
       <Text style={type.lead}>{text}</Text>
@@ -126,10 +177,9 @@ function Intro({ label, title, text }: { label: string; title: string; text: str
   );
 }
 
-/** The big framed area you tap to choose a photo. */
-function DropZone({ onPress }: { onPress: () => void }) {
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
+/** The big dashed area you tap to choose a photo. */
+function UploadZone({ onPress }: { onPress: () => void }) {
+  const { hovered, focused, handlers } = useHoverFocus();
   const active = hovered || focused;
 
   return (
@@ -137,19 +187,14 @@ function DropZone({ onPress }: { onPress: () => void }) {
       accessibilityRole="button"
       accessibilityLabel="Choose from library"
       onPress={onPress}
-      onHoverIn={() => setHovered(true)}
-      onHoverOut={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={({ pressed }) => [pressed && styles.pressed, focused && styles.focused, styles.dropOuter]}
+      {...handlers}
+      style={({ pressed }) => [styles.zone, glide, active && styles.zoneActive, pressed && styles.pressed, focused && focusRing]}
     >
-      <Viewfinder inset={16} style={[styles.drop, active && styles.dropActive]}>
-        <View style={[styles.plus, active && styles.plusActive]}>
-          <Text style={[styles.plusText, active && styles.plusTextActive]}>+</Text>
-        </View>
-        <Text style={type.bodyStrong}>Choose from library</Text>
-        <Text style={type.label}>Portrait (4:5) works best</Text>
-      </Viewfinder>
+      <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.zoneIcon}>
+        <Icon name="photo" size={30} color={colors.onBrand} />
+      </LinearGradient>
+      <Text style={type.heading}>Choose from library</Text>
+      <Text style={[type.small, styles.zoneHint]}>Portrait (4:5) works best · JPG, PNG or WEBP</Text>
     </Pressable>
   );
 }
@@ -157,43 +202,59 @@ function DropZone({ onPress }: { onPress: () => void }) {
 function Tip({ text }: { text: string }) {
   return (
     <View style={styles.tip}>
-      <Text style={styles.tipMark}>—</Text>
+      <View style={styles.tipMark}>
+        <Icon name="check" size={14} color={colors.good} />
+      </View>
       <Text style={[type.body, styles.tipText]}>{text}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  intro: { gap: space.sm, paddingTop: space.md },
+  intro: { gap: space.sm, maxWidth: 720 }, // a line of text longer than this is hard to read
   buttons: { gap: space.md },
-  dropOuter: { borderRadius: radius.lg },
-  drop: {
-    height: 280,
-    borderRadius: radius.lg,
-    backgroundColor: colors.paperRaised,
-    borderWidth: 1,
-    borderColor: colors.rule,
+
+  // The upload area
+  zone: {
+    minHeight: 300,
+    borderRadius: radius.xl,
+    backgroundColor: colors.card,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: colors.lineStrong,
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.sm,
+    padding: space.xl,
   },
-  dropActive: { backgroundColor: colors.paperSunken, borderColor: colors.ruleStrong },
+  zoneActive: { backgroundColor: colors.tint, borderColor: colors.brand },
   pressed: { transform: [{ scale: 0.99 }] },
-  focused: { outlineColor: colors.accent, outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 3 },
-  plus: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    borderWidth: 1,
-    borderColor: colors.ink,
+  zoneIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: space.sm,
+    ...shadow.brand,
   },
-  plusActive: { backgroundColor: colors.ink },
-  plusText: { fontFamily: fonts.body, fontSize: 28, lineHeight: 32, color: colors.ink },
-  plusTextActive: { color: colors.paperRaised },
+  zoneHint: { textAlign: 'center' },
+
+  // The cards next to it
   tip: { flexDirection: 'row', gap: space.md },
-  tipMark: { fontFamily: fonts.mono, fontSize: 14, lineHeight: 24, color: colors.accent },
+  tipMark: {
+    width: 22,
+    height: 22,
+    borderRadius: radius.round,
+    backgroundColor: colors.goodSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
   tipText: { flex: 1 },
+  factors: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+
+  // The privacy line under the buttons
+  privacy: { flexDirection: 'row', gap: space.sm },
+  privacyText: { flex: 1, color: colors.inkFaint },
 });

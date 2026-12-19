@@ -1,16 +1,20 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, space, type } from '../../theme';
+import { colors, radius, space, tones, type } from '../../theme';
+import { Icon } from '../Icon';
 
-type Props = { items: string[]; tone: 'good' | 'bad' };
+type Props = { title: string; items: string[]; tone: 'good' | 'bad' };
 
-/** A list of strengths (+, green) or weaknesses (−, red). */
-export function ReasonList({ items, tone }: Props) {
-  const color = tone === 'good' ? colors.good : colors.bad;
+/** A tinted panel with a list: strengths (green, ticks) or weaknesses (red, minus signs). */
+export function ReasonList({ title, items, tone }: Props) {
+  const { main, soft } = tones[tone];
   return (
-    <View style={styles.list}>
+    <View style={[styles.panel, { backgroundColor: soft }]}>
+      <Text style={[type.bodyStrong, { color: main }]}>{title}</Text>
       {items.map((item) => (
         <View key={item} style={styles.row}>
-          <Text style={[styles.mark, { color }]}>{tone === 'good' ? '+' : '−'}</Text>
+          <View style={[styles.mark, { backgroundColor: main }]}>
+            <Icon name={tone === 'good' ? 'check' : 'minus'} size={13} color={colors.onBrand} />
+          </View>
           <Text style={[type.body, styles.text]}>{item}</Text>
         </View>
       ))}
@@ -19,8 +23,8 @@ export function ReasonList({ items, tone }: Props) {
 }
 
 const styles = StyleSheet.create({
-  list: { gap: space.sm },
+  panel: { borderRadius: radius.md, padding: space.lg, gap: space.md },
   row: { flexDirection: 'row', gap: space.md },
-  mark: { fontFamily: fonts.mono, fontSize: 16, lineHeight: 24, width: 14 },
+  mark: { width: 20, height: 20, borderRadius: radius.round, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   text: { flex: 1 },
 });

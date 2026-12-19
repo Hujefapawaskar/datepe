@@ -1,23 +1,25 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
-import { colors, fonts, radius, space } from '../theme';
+import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { colors, focusRing, fonts, glide, radius, shadow, space } from '../theme';
+import { useHoverFocus } from '../utils/useHoverFocus';
+import { Icon } from './Icon';
 
 type Props = {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary'; // primary = filled ink, secondary = outlined
+  variant?: 'primary' | 'secondary'; // primary = filled magenta, secondary = white with a border
   disabled?: boolean;
-  arrow?: boolean; // adds "→" after the title, for buttons that move you forward
+  arrow?: boolean; // adds an arrow after the title, for buttons that move you forward
+  style?: StyleProp<ViewStyle>;
 };
 
 /**
- * The one button style used across the app.
+ * The one button used across the app.
  * Every state is visible: hover (mouse), focus (keyboard), pressed, and disabled.
  */
-export function Button({ title, onPress, variant = 'primary', disabled = false, arrow = false }: Props) {
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
+export function Button({ title, onPress, variant = 'primary', disabled = false, arrow = false, style }: Props) {
+  const { hovered, focused, handlers } = useHoverFocus();
   const primary = variant === 'primary';
+  const textColor = disabled ? colors.inkSoft : primary ? colors.onBrand : colors.ink;
 
   return (
     <Pressable
@@ -25,41 +27,42 @@ export function Button({ title, onPress, variant = 'primary', disabled = false, 
       accessibilityState={{ disabled }}
       onPress={onPress}
       disabled={disabled}
-      onHoverIn={() => setHovered(true)}
-      onHoverOut={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
+      {...handlers}
       style={({ pressed }) => [
         styles.button,
+        glide,
         primary ? styles.primary : styles.secondary,
+        primary && !disabled && shadow.brand, // a magenta glow under the main button
         hovered && !disabled && (primary ? styles.primaryHover : styles.secondaryHover),
         pressed && styles.pressed,
-        focused && styles.focused,
         disabled && styles.disabled,
+        focused && focusRing,
+        style,
       ]}
     >
-      <Text style={[styles.text, { color: primary ? colors.paperRaised : colors.ink }]}>
-        {title}
-        {arrow ? '  →' : ''}
-      </Text>
+      <Text style={[styles.text, { color: textColor }]}>{title}</Text>
+      {arrow ? <Icon name="arrowRight" size={20} color={textColor} /> : null}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 52,
+    minHeight: 54,
     borderRadius: radius.round,
     paddingHorizontal: space.xl,
+    paddingVertical: space.md,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: space.sm,
   },
-  primary: { backgroundColor: colors.ink },
-  primaryHover: { backgroundColor: '#3A332D' },
-  secondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.ink },
-  secondaryHover: { backgroundColor: colors.paperSunken },
+  primary: { backgroundColor: colors.brand },
+  primaryHover: { backgroundColor: colors.brandDeep, transform: [{ translateY: -1 }] },
+  secondary: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.lineStrong },
+  secondaryHover: { backgroundColor: colors.tint, borderColor: colors.brand },
   pressed: { transform: [{ scale: 0.98 }] },
-  focused: { outlineColor: colors.accent, outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 3 },
-  disabled: { opacity: 0.4 },
-  text: { fontFamily: fonts.semibold, fontSize: 16, letterSpacing: 0.2 },
+  // A disabled button turns grey, so it clearly can't be pressed.
+  disabled: { backgroundColor: colors.line, borderColor: colors.line },
+  text: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 22, textAlign: 'center' },
 });
