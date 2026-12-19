@@ -9,7 +9,10 @@ import { goodObservation } from './testData';
  * a tiny fake "chat completions" server on this computer answers instead.
  * Each test sets what the fake server replies, then checks what our client did.
  */
-let reply: { status: number; body: unknown } = { status: 200, body: {} };
+type Reply = { status: number; body: unknown };
+let reply: Reply = { status: 200, body: {} };
+let firstReplies: Reply[] = []; // used one by one before `reply`, to test a retry
+let requestCount = 0;
 let received: { headers: IncomingHttpHeaders; body: any } | null = null;
 let server: Server;
 let baseUrl = '';
@@ -20,8 +23,10 @@ beforeAll(async () => {
     req.on('data', (chunk) => (raw += chunk));
     req.on('end', () => {
       received = { headers: req.headers, body: raw ? JSON.parse(raw) : null };
-      res.writeHead(reply.status, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(reply.body));
+      requestCount += 1;
+      const { status, body } = firstReplies.shift() ?? reply;
+      res.writeHead(status, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(body));
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -32,8 +37,8 @@ beforeAll(async () => {
 afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
 /** Gemini's settings, but pointed at the fake server. */
-function settings(): CompatibleSettings {
-  return { provider: { ...COMPATIBLE_PROVIDERS.gemini, baseUrl, timeoutMs: 5_000 }, model: 'test-model', apiKey: 'test-key' };
+function settings(timeoutMs = 5_000): CompatibleSettings {
+  return { provider: { ...COMPATIBLE_PROVIDERS.gemini, baseUrl, timeoutMs }, model: 'test-model', apiKey: 'test-key' };
 }
 
 /** A chat-completions answer whose text is `content`. */
@@ -82,6 +87,26 @@ describe('free AI providers (chat-completions format)', () => {
     reply = { status: 429, body: { error: { message: 'rate limit' } } };
     const limited = await describeWithCompatibleApi(photo, settings());
     expect(limited.ok === false && limited.message).toContain('too many requests');
+  });
+
+  it('tries once more when the provider is only busy (503), and says so plainly if it stays busy', async () => {
+    const busy = { status: 503, body: { error: { message: 'The model is overloaded. Please try again later.' } } };
+
+    firstReplies = [busy];
+    reply = { status: 200, body: answer(JSON.stringify(goodObservation())) };
+    requestCount = 0;
+    expect((await describeWithCompatibleApi(photo, settings(30_000))).ok).toBe(true);
+    expect(requestCount).toBe(2); // busy, then a good answer after a short wait
+
+    reply = busy;
+    requestCount = 0;
+    const stillBusy = await describeWithCompatibleApi(photo, settings(30_000));
+    expect(stillBusy.ok === false && stillBusy.message).toContain('busy right now');
+    expect(requestCount).toBe(2); // only one retry
+
+    requestCount = 0;
+    await describeWithCompatibleApi(photo, settings(5_000));
+    expect(requestCount).toBe(1); // not enough time left for a second try
   });
 
   it('asks for a free key when none is set, without calling the provider', async () => {

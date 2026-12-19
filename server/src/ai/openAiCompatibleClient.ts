@@ -136,26 +136,43 @@ function messageText(content: unknown): string {
 }
 
 /**
- * Sends the request. If the provider says "too many requests" and asks us to wait
- * 20 seconds or less (Retry-After header), waits once and tries again.
+ * Sends the request, and tries once more if the provider is only busy for a moment:
+ * - "too many requests" (429) or "busy" (503) that asks us to wait 20 s or less (Retry-After header);
+ * - "busy" (503) with no wait time: we wait 2 s.
  * Free plans have low per-minute limits, and Compare sends up to 3 photos at once.
  */
 async function postWithOneRetry(url: string, body: unknown, apiKey: string | undefined, timeoutMs: number): Promise<Response> {
+  const deadline = Date.now() + timeoutMs; // both tries together must finish in time
   const send = () =>
     fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(Math.max(deadline - Date.now(), 1)),
     });
 
   const first = await send();
-  const waitSeconds = Number(first.headers.get('retry-after'));
-  if ((first.status === 429 || first.status === 503) && waitSeconds > 0 && waitSeconds <= 20) {
-    await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000));
-    return send();
+  const waitMs = retryWaitMs(first);
+  // Only try again if there is still enough time left for a real answer.
+  if (waitMs === null || Date.now() + waitMs + MIN_TIME_FOR_RETRY_MS > deadline) return first;
+
+  await first.body?.cancel(); // we won't read the error, so free the connection
+  await new Promise((resolve) => setTimeout(resolve, waitMs));
+  return send();
+}
+
+/** A second try needs about this long to be worth it (Gemini usually answers in 20-30 s). */
+const MIN_TIME_FOR_RETRY_MS = 20_000;
+
+/** How long to wait before trying again, or null if trying again won't help. */
+function retryWaitMs(response: Response): number | null {
+  const askedSeconds = Number(response.headers.get('retry-after')); // some providers say how long to wait
+  if ((response.status === 429 || response.status === 503) && askedSeconds > 0 && askedSeconds <= 20) {
+    return askedSeconds * 1000;
   }
-  return first;
+  // 503 = "busy right now". Gemini's free tier sends it at busy times, often for only a moment.
+  if (response.status === 503) return 2_000;
+  return null; // e.g. 429 with no wait time: the free-plan limit, which won't clear in seconds
 }
 
 function missingKeyMessage(provider: CompatibleProvider): string {
@@ -179,7 +196,10 @@ async function httpErrorMessage(provider: CompatibleProvider, model: string, res
   if (status === 429) {
     return `${provider.name} says too many requests (free-plan limit). Wait a minute and try again.`;
   }
-  return `${provider.name} returned an error (${status})${detail ? `: ${detail}` : ''}.`;
+  if (status === 503) {
+    return `${provider.name} is busy right now (too many people using it). Try again in a minute.`;
+  }
+  return `${provider.name} returned an error (${status})${detail ? `: ${detail.replace(/[.\s]+$/, '')}` : ''}.`;
 }
 
 /** The provider's own error message, if its answer has one (shortened). */
