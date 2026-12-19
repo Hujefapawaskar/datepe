@@ -49,6 +49,8 @@ export async function describeWithCompatibleApi(jpeg: Buffer, settings: Compatib
       type: 'json_schema',
       json_schema: { name: 'photo_observation', strict: true, schema: OBSERVATION_JSON_SCHEMA },
     },
+    // Less "thinking" before answering = a faster answer (only for providers that set it, see providers.ts).
+    ...(provider.reasoningEffort ? { reasoning_effort: provider.reasoningEffort } : {}),
   };
 
   let response: Response;

@@ -23,6 +23,7 @@ export interface CompatibleProvider {
   keyName: string | null; // the .env variable holding the key (null = no key needed)
   keyUrl: string; // where to get a free key (or the app)
   timeoutMs: number; // how long to wait for one photo
+  reasoningEffort?: 'low' | 'medium' | 'high'; // how much the model "thinks" first (less = faster); sent only if set
 }
 
 export const COMPATIBLE_PROVIDERS: Record<Exclude<AiProvider, 'claude'>, CompatibleProvider> = {
@@ -32,7 +33,9 @@ export const COMPATIBLE_PROVIDERS: Record<Exclude<AiProvider, 'claude'>, Compati
     defaultModel: 'gemini-3.8-flash',
     keyName: 'GEMINI_API_KEY',
     keyUrl: 'https://aistudio.google.com/apikey',
-    timeoutMs: 60_000,
+    timeoutMs: 90_000, // usually 20-30 s, but slower at busy times; the app gives up after 120 s
+    // Describing a photo is simple, so Gemini can think less (its default is "medium"; it can't be turned off).
+    reasoningEffort: 'low',
   },
   groq: {
     name: 'Groq (free plan)',

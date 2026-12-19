@@ -54,6 +54,7 @@ describe('free AI providers (chat-completions format)', () => {
     expect(received?.body.response_format.type).toBe('json_schema');
     const parts = received?.body.messages[1].content;
     expect(parts.some((part: any) => part.image_url?.url.startsWith('data:image/jpeg;base64,'))).toBe(true);
+    expect(received?.body.reasoning_effort).toBe('low'); // Gemini thinks less, so it answers about twice as fast
   });
 
   it('finds the JSON even when the model wraps it in a code block', async () => {
